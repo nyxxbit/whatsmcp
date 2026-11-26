@@ -690,6 +690,11 @@ func sendWhatsAppMessage(client *whatsmeow.Client, recipient string, message str
 		}
 	}
 
+	// The one door for /api/send and the MCP send_message/send_file: protected contacts and chat hours (guarda.go).
+	if ok, motivo := guardaPermite(client, recipientJID); !ok {
+		return false, motivo
+	}
+
 	msg := &waProto.Message{}
 
 	// Check if we have media to send
@@ -1403,6 +1408,9 @@ func startRESTServer(client *whatsmeow.Client, messageStore *MessageStore, port 
 
 	// Lista as opcoes do menu recebido, para saber o que da' para clicar antes de clicar.
 	// GET /api/menu-options?chat_jid=...&message_id=... (message_id opcional)
+	// Estado da trava de envio, e se um envio passaria, sem mandar nada (guarda.go)
+	http.HandleFunc("/api/guarda", handleGuarda(client))
+
 	http.HandleFunc("/api/menu-options", func(w http.ResponseWriter, r *http.Request) {
 		chatJID := r.URL.Query().Get("chat_jid")
 		w.Header().Set("Content-Type", "application/json")
@@ -1452,6 +1460,13 @@ func startRESTServer(client *whatsmeow.Client, messageStore *MessageStore, port 
 			acao = "apagada"
 			msg = client.BuildRevoke(chat, types.EmptyJID, req.MessageID)
 		} else {
+			// an edit puts new text in the chat, so it passes the guard; deleting stays free, it is how a wrong send is undone
+			if ok, motivo := guardaPermite(client, chat); !ok {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusForbidden)
+				json.NewEncoder(w).Encode(SendMessageResponse{Success: false, Message: motivo})
+				return
+			}
 			acao = "editada"
 			msg = client.BuildEdit(chat, req.MessageID,
 				&waProto.Message{Conversation: proto.String(req.NewText)})

@@ -367,6 +367,9 @@ func selecionaOpcao(client *whatsmeow.Client, store *MessageStore,
 	if err != nil {
 		return "", "", fmt.Errorf("chat_jid invalido: %v", err)
 	}
+	if ok, motivo := guardaPermite(client, chat); !ok {
+		return "", "", fmt.Errorf("%s", motivo)
+	}
 
 	msgID, opts, err := store.GetMenuOptions(req.MessageID, req.ChatJID)
 	if err != nil {
