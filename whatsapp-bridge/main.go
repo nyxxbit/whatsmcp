@@ -2013,6 +2013,9 @@ func runBridge() {
 	// Vigia a conexao para sempre: sem isso, uma queda de rede longa derruba o bridge de vez.
 	go reconnectLoop(client)
 
+	// WhatsApp logs out a linked device it never sees active
+	go presencaLoop(client)
+
 	// Unified connect path: valid session -> reconnect; logged out -> QR pairing. Same route
 	// as the tray Connect button, guarded by qrActive.
 	triggerConnect()
