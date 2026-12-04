@@ -101,6 +101,17 @@ func TestExtractTextContentNonMedia(t *testing.T) {
 		t.Errorf("contact: got %q", got)
 	}
 
+	vcard := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Jane Doe\r\nTEL;type=CELL;waid=5511999990003:+55 11 99999-0003\r\nEND:VCARD"
+	if got := contactCard(vcard, "").GetDisplayName(); got != "Jane Doe" {
+		t.Errorf("contact card name from FN: got %q", got)
+	}
+	if got := contactCard(vcard, "Acme").GetDisplayName(); got != "Acme" {
+		t.Errorf("contact card given name: got %q", got)
+	}
+	if got := extractTextContent(&waProto.Message{ContactMessage: contactCard(vcard, "")}); !strings.Contains(got, "5511999990003") {
+		t.Errorf("contact card round trip: got %q", got)
+	}
+
 	poll := &waProto.Message{PollCreationMessage: &waProto.PollCreationMessage{
 		Name: proto.String("Which day works?")}}
 	if got := extractTextContent(poll); got != "[poll] Which day works?" {

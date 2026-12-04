@@ -355,6 +355,17 @@ func telefonesDoVcard(vcard string) []string {
 
 var anyWaid = regexp.MustCompile(`(?i)waid=(\d{8,})`)
 
+// contactCard builds the contact message for a vCard. The display name is the given one, or the
+// vCard's FN line when none is given.
+func contactCard(vcard, name string) *waProto.ContactMessage {
+	for _, line := range strings.Split(strings.ReplaceAll(vcard, "\r", ""), "\n") {
+		if name == "" && strings.HasPrefix(strings.ToUpper(line), "FN:") {
+			name = strings.TrimSpace(line[3:])
+		}
+	}
+	return &waProto.ContactMessage{DisplayName: proto.String(name), Vcard: proto.String(vcard)}
+}
+
 // formataContato joins the display name with the phones found in the vCard.
 //
 // A contact that yields no number leaves the raw card in the log, truncated, so the next odd
@@ -697,8 +708,14 @@ func sendWhatsAppMessage(client *whatsmeow.Client, recipient string, message str
 
 	msg := &waProto.Message{}
 
-	// Check if we have media to send
-	if mediaPath != "" {
+	// A .vcf goes as a contact card, inline (no upload), so send_file shares a contact.
+	if strings.EqualFold(filepath.Ext(mediaPath), ".vcf") {
+		vcard, err := os.ReadFile(mediaPath)
+		if err != nil {
+			return false, fmt.Sprintf("Error reading vCard: %v", err)
+		}
+		msg.ContactMessage = contactCard(string(vcard), message)
+	} else if mediaPath != "" {
 		// Read media file
 		mediaData, err := os.ReadFile(mediaPath)
 		if err != nil {
