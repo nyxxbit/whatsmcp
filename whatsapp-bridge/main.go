@@ -897,6 +897,8 @@ func sendWhatsAppMessage(client *whatsmeow.Client, recipient string, message str
 		if e := globalStore.StoreMessage(resp.ID, recipientJID.String(), "", conteudo,
 			resp.Timestamp, true, "", "", "", nil, nil, nil, 0, "", ""); e != nil {
 			fmt.Printf("[bridge] enviou mas nao gravou no banco: %v\n", e)
+		} else {
+			unarchiveIfResumed(client, recipientJID.String(), resp.Timestamp, conteudo)
 		}
 	}
 
@@ -1039,6 +1041,7 @@ func handleMessage(client *whatsmeow.Client, messageStore *MessageStore, msg *ev
 	if err != nil {
 		logger.Warnf("Failed to store message: %v", err)
 	} else {
+		unarchiveIfResumed(client, chatJID, msg.Info.Timestamp, content)
 		// Guarda as opcoes clicaveis do menu, com os IDs que o bot espera de volta.
 		// Falha aqui nao derruba nada: a mensagem ja' foi gravada, isto e' so' o indice das
 		// opcoes para o /api/select-option poder escolher por numero depois.
