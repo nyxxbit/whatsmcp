@@ -1251,6 +1251,10 @@ func downloadMedia(client *whatsmeow.Client, messageStore *MessageStore, message
 
 	// Download the media using whatsmeow client
 	mediaData, err := client.Download(context.Background(), downloader)
+	if err != nil && isMediaGone(err) {
+		fmt.Printf("Media of %s is gone from the CDN (%v), asking the phone to re-upload it...\n", messageID, err)
+		mediaData, err = retryMediaDownload(client, messageStore, messageID, chatJID, mediaKey, fileSHA256, fileEncSHA256, waMediaType)
+	}
 	if err != nil {
 		return false, "", "", "", fmt.Errorf("failed to download media: %v", err)
 	}
@@ -1995,6 +1999,8 @@ func runBridge() {
 			default:
 				logger.Warnf("Event queue full, dropping event")
 			}
+		case *events.MediaRetry:
+			deliverMediaRetry(v)
 		case *events.LabelEdit:
 			messageStore.StoreLabel(v.LabelID, v.Action.GetName(), int(v.Action.GetColor()), v.Action.GetDeleted())
 		case *events.LabelAssociationChat:
